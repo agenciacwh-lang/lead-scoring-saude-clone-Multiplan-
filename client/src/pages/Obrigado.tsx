@@ -11,7 +11,7 @@ import { useLeadContext } from "@/contexts/LeadContext";
 // ⚠️ Número de WhatsApp da Hapvida
 const WHATSAPP_NUMBER = "5579888218359"; // +55 79 8821-8359
 const WHATSAPP_MESSAGE = encodeURIComponent(
-  "Olá! Acabei de preencher o formulário de qualificação e gostaria de saber mais sobre os planos de saúde disponíveis para mim. 😊"
+  "Olá! Acabei de preencher o formulário de qualificação e quero garantir os 15% de desconto vitalício no plano familiar (a partir de 2 vidas). 😊"
 );
 const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${WHATSAPP_MESSAGE}`;
 
@@ -61,7 +61,7 @@ export default function Obrigado() {
             </h1>
             
             <p className="text-slate-600 text-base md:text-lg leading-relaxed">
-              Recebemos suas informações com sucesso! Nosso time está analisando seu perfil para encontrar o melhor plano de saúde para você.
+              Recebemos suas informações com sucesso! Seus <strong>15% de desconto vitalício</strong> no plano familiar (a partir de 2 vidas) estão reservados. Nosso time já está analisando seu perfil para encontrar o melhor plano de saúde para você.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export default function Obrigado() {
                   <div>
                     <h3 className="font-bold text-slate-900 mb-1 text-base">Próximos Passos</h3>
                     <p className="text-sm text-slate-700 leading-relaxed">
-                      Um especialista entrará em contato em breve com as melhores opções para você.
+                      Um especialista entrará em contato em breve com as melhores opções para a sua família, já com os 15% de desconto vitalício aplicados.
                     </p>
                   </div>
                 </div>
