@@ -129,7 +129,7 @@ export default function QuizModal({ isOpen, onClose }: QuizModalProps) {
             <div className="flex items-center justify-between mb-4">
               <div className="flex-1">
                 <p className="text-sm font-medium opacity-90">
-                  🎁 Responda rápido para liberar seus <span className="font-bold">15% de desconto vitalício</span> (a partir de 2 vidas)
+                  🎁 Responda rápido para liberar seus <span className="font-bold">10% de desconto vitalício</span>
                 </p>
               </div>
               <button

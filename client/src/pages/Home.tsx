@@ -140,16 +140,16 @@ export default function Home() {
 
               <div className="inline-flex items-center gap-2 bg-orange-500/15 border border-orange-400/40 text-orange-300 font-bold text-xs lg:text-sm uppercase tracking-wide px-4 py-2 rounded-full mb-5">
                 <span>🎁</span>
-                <span>15% de desconto vitalício • a partir de 2 vidas</span>
+                <span>10% de desconto vitalício</span>
               </div>
 
               <h1 className="text-4xl lg:text-5xl font-bold leading-tight mb-6">
                 Plano de Saúde para a Família com{" "}
-                <span className="text-orange-400">15% de Desconto Vitalício</span>
+                <span className="text-orange-400">10% de Desconto Vitalício</span>
               </h1>
 
               <p className="text-lg text-blue-200 mb-8 leading-relaxed">
-                Contratando o plano familiar a partir de 2 vidas, você garante 15% de desconto
+                Contratando o seu plano de saúde, você garante 10% de desconto
                 vitalício — o desconto vale enquanto o plano estiver ativo. Responda algumas
                 perguntas rápidas e receba a melhor indicação para o seu perfil e orçamento.
               </p>
@@ -158,7 +158,7 @@ export default function Home() {
                 {[
                   { icon: Shield, text: "Cobertura completa" },
                   { icon: Stethoscope, text: "Rede credenciada ampla" },
-                  { icon: Users, text: "15% vitalício a partir de 2 vidas" },
+                  { icon: Users, text: "10% de desconto vitalício" },
                   { icon: Zap, text: "Atendimento rápido" },
                 ].map(({ icon: Icon, text }) => (
                   <div key={text} className="flex items-center gap-2 text-blue-200">
@@ -172,7 +172,7 @@ export default function Home() {
                 onClick={scrollToForm}
                 className="lg:hidden w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg mb-4"
               >
-                Quero meus 15% de desconto →
+                Quero meus 10% de desconto →
               </button>
 
               <div className="flex items-center gap-6 text-sm text-blue-300">
@@ -192,11 +192,11 @@ export default function Home() {
               <FormCard className="sticky top-20 h-fit">
                 <div className="mb-8">
                   <h2 className="text-2xl font-bold text-gray-900 mb-4">
-                    Garanta seus 15% de desconto vitalício!
+                    Garanta seus 10% de desconto vitalício!
                   </h2>
                   <p className="text-gray-600 text-sm leading-relaxed">
                     Vamos fazer algumas perguntinhas rápidas para encontrar o plano familiar ideal
-                    para você. A partir de 2 vidas, o desconto de 15% é vitalício — vale enquanto
+                    para você. O desconto de 10% é vitalício — vale enquanto
                     o plano estiver ativo.
                   </p>
                 </div>
@@ -214,11 +214,11 @@ export default function Home() {
             <FormCard className="!rounded-2xl !p-6">
               <div className="mb-6">
                 <h2 className="text-xl font-bold text-gray-900 mb-4">
-                  Garanta seus 15% de desconto vitalício!
+                  Garanta seus 10% de desconto vitalício!
                 </h2>
                 <p className="text-gray-600 text-sm leading-relaxed">
                   Vamos fazer algumas perguntinhas rápidas para encontrar o plano familiar ideal
-                  para você. A partir de 2 vidas, o desconto de 15% é vitalício — vale enquanto
+                  para você. O desconto de 10% é vitalício — vale enquanto
                   o plano estiver ativo.
                 </p>
               </div>
@@ -309,9 +309,9 @@ export default function Home() {
               className="inline-flex items-center gap-3 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-lg py-5 px-10 rounded-xl shadow-lg shadow-orange-500/30 transition-all duration-200 transform hover:scale-105"
             >
               <span>🎁</span>
-              <span>QUERO MEUS 15% DE DESCONTO VITALÍCIO</span>
+              <span>QUERO MEUS 10% DE DESCONTO VITALÍCIO</span>
             </button>
-            <p className="mt-3 text-sm text-gray-400">Válido para plano familiar a partir de 2 vidas • Desconto vitalício • Sem compromisso</p>
+            <p className="mt-3 text-sm text-gray-400">Desconto vitalício • Sem compromisso</p>
           </div>
         </div>
       </section>
@@ -378,16 +378,16 @@ export default function Home() {
       <div className="py-12 bg-white">
         <div className="container mx-auto px-4 text-center">
           <p className="text-gray-500 text-base mb-5 max-w-xl mx-auto">
-            Pronto para garantir 15% de desconto vitalício no plano da sua família?
+            Pronto para garantir 10% de desconto vitalício no plano da sua família?
           </p>
           <button
             onClick={scrollToForm}
             className="inline-flex items-center gap-3 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-lg py-5 px-10 rounded-xl shadow-lg shadow-orange-500/30 transition-all duration-200 transform hover:scale-105"
           >
             <span>🎁</span>
-            <span>QUERO MEUS 15% DE DESCONTO VITALÍCIO</span>
+            <span>QUERO MEUS 10% DE DESCONTO VITALÍCIO</span>
           </button>
-          <p className="mt-3 text-sm text-gray-400">Válido para plano familiar a partir de 2 vidas • Desconto vitalício • Sem compromisso</p>
+          <p className="mt-3 text-sm text-gray-400">Desconto vitalício • Sem compromisso</p>
         </div>
       </div>
 

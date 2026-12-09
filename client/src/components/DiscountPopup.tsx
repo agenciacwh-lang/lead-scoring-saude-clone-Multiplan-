@@ -1,5 +1,5 @@
 /**
- * DiscountPopup – Pop-up de desconto exclusivo (15% vitalício, familiar a partir de 2 vidas)
+ * DiscountPopup – Pop-up de desconto exclusivo (10% vitalício)
  *
  * Correção definitiva do popup duplicado:
  * - Variável de módulo `_hasTriggered` (fora do componente) persiste entre
@@ -108,10 +108,10 @@ export default function DiscountPopup({ onAccept }: DiscountPopupProps) {
                 Você está a um passo de garantir
               </h2>
               <div className="text-3xl font-black text-white drop-shadow-lg uppercase tracking-tight">
-                15% DE DESCONTO VITALÍCIO
+                10% DE DESCONTO VITALÍCIO
               </div>
               <p className="text-white/95 text-sm mt-2 font-medium">
-                no plano familiar a partir de 2 vidas!
+                no seu plano de saúde!
               </p>
             </div>
           </div>
@@ -119,7 +119,7 @@ export default function DiscountPopup({ onAccept }: DiscountPopupProps) {
           {/* Corpo */}
           <div className="px-6 py-6 animate-float-in" style={{ animationDelay: "0.2s" }}>
             <p className="text-gray-700 text-center mb-8 leading-relaxed font-medium">
-              O desconto de <span className="font-bold text-orange-600">15% é vitalício</span> —
+              O desconto de <span className="font-bold text-orange-600">10% é vitalício</span> —
               vale enquanto o plano estiver ativo. Preencha os próximos dados para liberar sua
               promoção e receber as melhores opções para a sua família.
             </p>
@@ -129,7 +129,7 @@ export default function DiscountPopup({ onAccept }: DiscountPopupProps) {
               onClick={handleConfirm}
               className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold py-4 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg uppercase text-sm"
             >
-              QUERO MEUS 15% DE DESCONTO VITALÍCIO
+              QUERO MEUS 10% DE DESCONTO VITALÍCIO
             </button>
 
             {/* Botão ghost */}
@@ -147,7 +147,7 @@ export default function DiscountPopup({ onAccept }: DiscountPopupProps) {
             style={{ animationDelay: "0.3s" }}
           >
             <p className="text-xs text-gray-600 font-medium">
-              ✨ Desconto vitalício de 15% • Plano familiar a partir de 2 vidas • Novas adesões Hapvida
+              ✨ Desconto vitalício de 10% • Novas adesões Hapvida
             </p>
           </div>
 
