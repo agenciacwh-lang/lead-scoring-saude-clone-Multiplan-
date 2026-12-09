@@ -195,9 +195,8 @@ export default function Home() {
                     Garanta seus 10% de desconto vitalício!
                   </h2>
                   <p className="text-gray-600 text-sm leading-relaxed">
-                    Vamos fazer algumas perguntinhas rápidas para encontrar o plano familiar ideal
-                    para você. O desconto de 10% é vitalício — vale enquanto
-                    o plano estiver ativo.
+                    Vamos fazer algumas perguntinhas rápidas para encontrar o plano ideal
+                    para você. O desconto de 10% é vitalício.
                   </p>
                 </div>
                 {!shouldShowQuiz ? (
@@ -217,9 +216,8 @@ export default function Home() {
                   Garanta seus 10% de desconto vitalício!
                 </h2>
                 <p className="text-gray-600 text-sm leading-relaxed">
-                  Vamos fazer algumas perguntinhas rápidas para encontrar o plano familiar ideal
-                  para você. O desconto de 10% é vitalício — vale enquanto
-                  o plano estiver ativo.
+                  Vamos fazer algumas perguntinhas rápidas para encontrar o plano ideal
+                  para você. O desconto de 10% é vitalício.
                 </p>
               </div>
               {!shouldShowQuiz ? (
