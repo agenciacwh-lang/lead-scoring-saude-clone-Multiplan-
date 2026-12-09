@@ -9,7 +9,7 @@ import { Heart, MessageCircle, CheckCircle, Star } from "lucide-react";
 import { useLeadContext } from "@/contexts/LeadContext";
 
 // ⚠️ Número de WhatsApp da Hapvida
-const WHATSAPP_NUMBER = "5579888218359"; // +55 79 8821-8359
+const WHATSAPP_NUMBER = "5579998912081"; // +55 79 99891-2081
 const WHATSAPP_MESSAGE = encodeURIComponent(
   "Olá! Acabei de preencher o formulário de qualificação e quero garantir os 15% de desconto vitalício no plano familiar (a partir de 2 vidas). 😊"
 );

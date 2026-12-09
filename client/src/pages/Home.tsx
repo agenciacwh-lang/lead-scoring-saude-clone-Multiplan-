@@ -462,11 +462,11 @@ export default function Home() {
                 </h4>
                 <div className="space-y-3">
                   <a
-                    href="tel:+5579999504820"
+                    href="tel:+5579998912081"
                     className="flex items-center gap-3 text-gray-400 hover:text-white transition-colors text-sm"
                   >
                     <Phone className="w-4 h-4 text-orange-400 flex-shrink-0" />
-                    (79) 99950-4820
+                    (79) 99891-2081
                   </a>
                   <a
                     href="mailto:comercial@multiplanvendas.com.br"
