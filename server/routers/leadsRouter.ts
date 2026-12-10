@@ -299,6 +299,23 @@ export const leadsRouter = router({
         temperatura === "quente" ? "Quente" :
         temperatura === "morno" ? "Morno" : "Frio";
 
+      // O lead já está salvo no banco: a resposta volta agora e o visitante segue
+      // para a página de obrigado. Os webhooks finais rodam em segundo plano,
+      // sem prender o visitante esperando BotConversa, Sheets e CAPI.
+      void dispararWebhooksFinais().catch((err) =>
+        console.error("[Leads] PASSO 2 — Erro nos webhooks em segundo plano:", err)
+      );
+
+      return {
+        success: true,
+        leadId: leadFromDb?.id ?? null,
+        leadCode: input.leadCode,
+        pontuacao,
+        temperatura,
+        message: "Lead concluído com sucesso",
+      };
+
+      async function dispararWebhooksFinais() {
       // Delay de 3 segundos para evitar race condition com o Passo 1
       // (garante que o webhook de inserção chegue ANTES do de atualização)
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -369,18 +386,7 @@ export const leadsRouter = router({
       } catch (fbError) {
         console.error("[Leads] PASSO 2 — Erro Facebook CAPI:", fbError);
       }
-
-      return {
-        success: true,
-        leadId: leadFromDb?.id ?? null,
-        leadCode: input.leadCode,
-        pontuacao,
-        temperatura,
-        botconversaSent,
-        sheetsSent,
-        facebookCapiSent,
-        message: "Lead concluído com sucesso",
-      };
+      }
     }),
 
   /**
