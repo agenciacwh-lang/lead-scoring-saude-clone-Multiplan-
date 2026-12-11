@@ -9,6 +9,7 @@ export interface LeadData {
   email: string;
   cidade: string;
   leadCode?: string;  // ID LEAD gerado no Passo 1, trafegado para o Passo 2
+  website?: string;   // campo-armadilha invisível (robôs preenchem, pessoas não)
 }
 
 export interface QuizState {

@@ -128,7 +128,7 @@ OWNER_OPEN_ID=seu_owner_id
 OWNER_NAME=seu_nome
 
 # Integrações
-BOTCONVERSA_WEBHOOK_URL=https://new-backend.botconversa.com.br/api/v1/webhooks-automation/catch/171551/d6MvHVh47DPY/
+BOTCONVERSA_WEBHOOK_URL=https://new-backend.botconversa.com.br/api/v1/webhooks-automation/catch/SEU_ID/SEU_TOKEN/
 GOOGLE_SHEETS_WEBHOOK_URL=seu_webhook_google_apps_script
 
 # Manus APIs (se usar)

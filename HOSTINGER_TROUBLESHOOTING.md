@@ -144,7 +144,7 @@ chmod -R 755 dist/
 echo $BOTCONVERSA_WEBHOOK_URL
 
 # Testar webhook manualmente
-curl -X POST "https://new-backend.botconversa.com.br/api/v1/webhooks-automation/catch/171551/d6MvHVh47DPY/" \
+curl -X POST "https://new-backend.botconversa.com.br/api/v1/webhooks-automation/catch/SEU_ID/SEU_TOKEN/" \
   -H "Content-Type: application/json" \
   -d '{"teste": "true"}'
 

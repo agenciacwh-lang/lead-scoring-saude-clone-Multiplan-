@@ -70,10 +70,10 @@ export default function Home() {
   };
 
   // ─── Passo 1: Formulário → Quiz ──────────────────────────────────────────
-  const handleFormSubmit = (data: { nome: string; telefone: string; email: string; cidade: string }) => {
+  const handleFormSubmit = (data: { nome: string; telefone: string; email: string; cidade: string; website?: string }) => {
     setLeadData(data);
     const telefoneLimpo = data.telefone.replace(/\D/g, "");
-    submitInitial.mutate({ nome: data.nome, telefone: telefoneLimpo, email: data.email, cidade: data.cidade });
+    submitInitial.mutate({ nome: data.nome, telefone: telefoneLimpo, email: data.email, cidade: data.cidade, website: data.website });
     setShowQuiz(true);
   };
 
@@ -97,6 +97,7 @@ export default function Home() {
       telefone: telefoneLimpo,
       email: leadData.email,
       cidade: leadData.cidade,
+      website: leadData.website,
       tempo_compra: answers.tempo_compra ?? "",
       situacao_atual: answers.situacao_atual ?? "",
       renda: answers.renda ?? "",

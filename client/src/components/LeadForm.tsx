@@ -20,6 +20,7 @@ export default function LeadForm({ onSubmit }: LeadFormProps) {
     telefone: "",
     email: "",
     cidade: "",
+    website: "", // campo-armadilha invisível contra robôs
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -104,6 +105,13 @@ export default function LeadForm({ onSubmit }: LeadFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="w-full space-y-6">
+      {/* Campo-armadilha: invisível para pessoas; robôs costumam preencher */}
+      <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+        <label>
+          Site
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" value={formData.website} onChange={handleInputChange} />
+        </label>
+      </div>
       {/* Nome */}
       <div className="space-y-2">
         <label className="block text-sm font-semibold text-gray-900 flex items-center gap-2">

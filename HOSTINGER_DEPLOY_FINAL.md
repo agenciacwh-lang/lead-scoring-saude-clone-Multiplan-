@@ -171,7 +171,7 @@ VITE_OAUTH_PORTAL_URL=https://portal.manus.im
 
 # Integrações
 BOTCONVERSA_WEBHOOK_URL=https://seu_webhook_botconversa.com
-GOOGLE_SHEETS_WEBHOOK_URL=https://script.google.com/macros/s/AKfycbwQfJQQriDPiG-B3KYS-b1iIaXwNFRWkQeWHYau6hkNVkAAH6YCsBS4lX2ZMnW5mp5Ijw/exec
+GOOGLE_SHEETS_WEBHOOK_URL=https://script.google.com/macros/s/SEU_ID_DO_APPS_SCRIPT/exec
 
 # Analytics
 VITE_ANALYTICS_ENDPOINT=https://seu_analytics.com

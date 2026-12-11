@@ -16,20 +16,72 @@
  *     se falhar, o frontend mostra o erro e deixa tentar de novo
  */
 
-import { randomInt } from "crypto";
+import { randomBytes } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { sendLeadToFacebookCapi } from "../services/facebookCapiService";
 import { sendLeadToSheets } from "../services/sheetsSync";
+import { dentroDoLimite, ipDaRequisicao } from "../utils/rateLimit";
 
-/** ID LEAD único sem depender de banco: data/hora + 3 dígitos aleatórios (ex.: 2612111530-427). */
-function gerarLeadCode(): string {
+/**
+ * ID LEAD único sem depender de banco: data/hora + 10 caracteres aleatórios
+ * (ex.: 2612111530-9f3a1c7b2e). A parte aleatória impede que alguém adivinhe
+ * o código de outro lead e sobrescreva a linha dele na planilha.
+ */
+export function gerarLeadCode(): string {
   const agora = new Date(Date.now() - 3 * 60 * 60 * 1000); // horário de Brasília
   const p = (n: number) => String(n).padStart(2, "0");
   const data = `${String(agora.getUTCFullYear()).slice(2)}${p(agora.getUTCMonth() + 1)}${p(agora.getUTCDate())}`;
   const hora = `${p(agora.getUTCHours())}${p(agora.getUTCMinutes())}`;
-  return `${data}${hora}-${String(randomInt(0, 1000)).padStart(3, "0")}`;
+  return `${data}${hora}-${randomBytes(5).toString("hex")}`;
+}
+
+// ─── Proteções contra robôs e abuso ──────────────────────────────────────────
+const DEZ_MIN = 10 * 60 * 1000;
+/** Por pessoa (IP) a cada 10 min. */
+const LIMITE_IP = { inicial: 5, conclusao: 8 };
+/** Site inteiro a cada 10 min: teto de segurança contra ataque com muitos IPs. */
+const LIMITE_GERAL = 120;
+
+function conferirLimite(req: Parameters<typeof ipDaRequisicao>[0], passo: "inicial" | "conclusao") {
+  const ip = ipDaRequisicao(req);
+  const ok =
+    dentroDoLimite(`ip:${passo}:${ip}`, LIMITE_IP[passo], DEZ_MIN) &&
+    dentroDoLimite(`geral:${passo}`, LIMITE_GERAL, DEZ_MIN);
+  if (!ok) {
+    console.warn(`[Leads] Limite de envios atingido (${passo}) para ${ip}`);
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: "Muitos envios em pouco tempo. Aguarde alguns minutos e tente de novo.",
+    });
+  }
+}
+
+/** Celular brasileiro: DDD (11–99, sem zero) + 9 + 8 dígitos. Aceita 55 na frente. */
+const telefoneSchema = z
+  .string()
+  .max(30)
+  .transform((t) => t.replace(/\D/g, "").replace(/^55(?=\d{11}$)/, ""))
+  .refine((t) => /^[1-9][1-9]9\d{8}$/.test(t), "Telefone inválido");
+
+const contatoSchema = {
+  nome: z.string().trim().min(2).max(100),
+  telefone: telefoneSchema,
+  email: z.string().trim().max(150).email(),
+  cidade: z.string().trim().min(2).max(100),
+  /** Campo-armadilha invisível: pessoas deixam vazio, robôs preenchem. */
+  website: z.string().max(200).optional(),
+};
+const resposta = z.string().max(60);
+
+/** Formato gerado por gerarLeadCode(): 10 dígitos + hífen + 10 caracteres hexadecimais. */
+export function codigoValido(codigo: string): boolean {
+  return /^\d{10}-[0-9a-f]{10}$/.test(codigo);
+}
+
+function ehRobo(website?: string) {
+  return Boolean(website && website.trim());
 }
 
 // ─── Lógica de Lead Scoring (espelho do frontend) ────────────────────────────
@@ -102,17 +154,16 @@ export const leadsRouter = router({
    * Retorna o leadCode para o frontend armazenar e usar no Passo 2.
    */
   submitInitial: publicProcedure
-    .input(
-      z.object({
-        nome: z.string(),
-        telefone: z.string(),
-        email: z.string(),
-        cidade: z.string(),
-      })
-    )
-    .mutation(async ({ input }) => {
-      const telefoneLimpo = input.telefone.replace(/\D/g, "");
+    .input(z.object(contatoSchema))
+    .mutation(async ({ input, ctx }) => {
       const leadCode = gerarLeadCode();
+      if (ehRobo(input.website)) {
+        // Responde como se tivesse dado certo, para o robô não perceber; nada é gravado
+        console.warn("[Leads] PASSO 1 — Campo-armadilha preenchido; envio ignorado.");
+        return { success: true, leadCode, sheetsSent: true };
+      }
+      conferirLimite(ctx.req, "inicial");
+      const telefoneLimpo = input.telefone;
       console.log("[Leads] PASSO 1 — Captura imediata:", input.nome, telefoneLimpo, "| ID LEAD:", leadCode);
 
       const sheetsSent = await sendLeadToSheets({
@@ -151,26 +202,29 @@ export const leadsRouter = router({
   submitCompleted: publicProcedure
     .input(
       z.object({
-        leadCode: z.string(),           // ID LEAD gerado no Passo 1
-        nome: z.string(),
-        telefone: z.string(),
-        email: z.string(),
-        cidade: z.string(),
-        tempo_compra: z.string(),
-        situacao_atual: z.string(),
-        renda: z.string(),
-        criterio_escolha: z.string(),
-        cnpj_mei: z.string(),
-        idades: z.string(),
+        leadCode: z.string().max(40),   // ID LEAD gerado no Passo 1
+        ...contatoSchema,
+        tempo_compra: resposta,
+        situacao_atual: resposta,
+        renda: resposta,
+        criterio_escolha: resposta,
+        cnpj_mei: resposta,
+        idades: z.string().max(100),
       })
     )
-    .mutation(async ({ input }) => {
-      // Se o Passo 1 falhou no navegador, o leadCode chega "0000": gera um novo
-      // para não misturar leads diferentes na mesma linha.
-      const leadCode = input.leadCode && input.leadCode !== "0000" ? input.leadCode : gerarLeadCode();
+    .mutation(async ({ input, ctx }) => {
+      // Só aceita um código no formato que o próprio site gera. Qualquer outro
+      // (ex.: "0000" quando o Passo 1 falhou, ou um ID antigo da planilha) vira
+      // um código novo — assim ninguém sobrescreve a linha de outro lead.
+      const leadCode = codigoValido(input.leadCode) ? input.leadCode : gerarLeadCode();
+      if (ehRobo(input.website)) {
+        console.warn("[Leads] PASSO 2 — Campo-armadilha preenchido; envio ignorado.");
+        return { success: true, leadCode, pontuacao: 0, temperatura: "frio" as const, message: "Lead concluído com sucesso" };
+      }
+      conferirLimite(ctx.req, "conclusao");
       console.log("[Leads] PASSO 2 — Conclusão do quiz:", input.nome, "| ID LEAD:", leadCode);
 
-      const telefoneLimpo = input.telefone.replace(/\D/g, "");
+      const telefoneLimpo = input.telefone;
 
       // Calcular scoring no backend (não confiar no frontend)
       const answers = {

@@ -78,7 +78,7 @@ const INACTIVITY_TIMEOUT = 10 * 60 * 1000; // 10 minutos
 #### Google Sheets ✅
 - **Status:** Funcional
 - **Webhook:** Google Apps Script
-- **URL:** https://script.google.com/macros/s/AKfycbwQfJQQriDPiG-B3KYS-b1iIaXwNFRWkQeWHYau6hkNVkAAH6YCsBS4lX2ZMnW5mp5Ijw/exec
+- **URL:** https://script.google.com/macros/s/SEU_ID_DO_APPS_SCRIPT/exec
 - **Dados Enviados:** 17 colunas (ID, ID_CLIENTE, NOME, EMAIL, TELEFONE, CIDADE, ESTADO, IDADE, TEMPERATURA, RESPOSTAS, DATA, STATUS, OBSERVAÇÕES)
 - **Teste:** ✅ Passando (4067ms)
 
