@@ -1,12 +1,10 @@
 /**
- * Serviço de sincronização de leads com Google Sheets
- * Sincroniza os leads do banco de dados com uma planilha Google Sheets via webhook
+ * Envio de leads para a Google Planilha (via robô Apps Script).
+ * A planilha é o registro oficial dos leads; o robô dela repassa ao BotConversa.
  */
 
-import { getDb } from "../db";
-import { leads } from "../../drizzle/schema";
 import { ENV } from "../_core/env";
-import { formatAllResponses, formatFieldName } from "../utils/valueMapper";
+import { formatAllResponses } from "../utils/valueMapper";
 
 /**
  * Formata um lead para envio ao Google Sheets
@@ -30,7 +28,7 @@ function formatLeadForSheets(lead: any) {
 
   return {
     "ID LEAD": lead.leadCode ?? "",
-    "Data/Hora": createdAt.toLocaleString("pt-BR"),
+    "Data/Hora": createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
     "Nome": lead.nome || "",
     "Telefone": lead.telefone || "",
     "Email": lead.email || "",
@@ -61,7 +59,6 @@ export async function sendLeadToSheets(lead: any, acao: "inserir" | "atualizar" 
     // Adicionar campo acao para o Google Apps Script saber se deve inserir ou atualizar
     const payload = { ...formattedLead, acao };
     console.log("[Sheets Sync] Payload formatado a enviar:", JSON.stringify(payload, null, 2));
-    console.log("[Sheets Sync] Webhook URL:", webhookUrl);
 
     const response = await fetch(webhookUrl, {
       method: "POST",
@@ -69,98 +66,32 @@ export async function sendLeadToSheets(lead: any, acao: "inserir" | "atualizar" 
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25_000),
     });
 
-    console.log("[Sheets Sync] Response status:", response.status);
-    console.log("[Sheets Sync] Response ok:", response.ok);
-    
+    const responseText = await response.text();
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error("[Sheets Sync] Erro na resposta:", errorText);
+      console.error("[Sheets Sync] Erro na resposta:", response.status, responseText.slice(0, 500));
       return false;
     }
 
-    console.log("[Sheets Sync] Lead enviado com sucesso para Google Sheets com respostas organizadas:", lead.email);
-    console.log("[Sheets Sync] Dados enviados:", JSON.stringify(formattedLead, null, 2));
+    // O robô responde 200 mesmo quando dá erro por dentro: só vale se disser success:true
+    let resultado: { success?: boolean; ok?: boolean; error?: string; row?: number } = {};
+    try {
+      resultado = JSON.parse(responseText);
+    } catch {
+      console.error("[Sheets Sync] Resposta inesperada do robô (não é JSON):", responseText.slice(0, 300));
+      return false;
+    }
+    if (!(resultado.success || resultado.ok)) {
+      console.error("[Sheets Sync] Robô recusou o lead:", resultado.error ?? responseText.slice(0, 300));
+      return false;
+    }
+
+    console.log(`[Sheets Sync] ✅ Lead ${lead.leadCode} gravado na linha ${resultado.row ?? "?"}`);
     return true;
   } catch (error) {
     console.error("[Sheets Sync] Erro ao enviar lead para Google Sheets:", error);
     return false;
-  }
-}
-
-/**
- * Sincroniza todos os leads não sincronizados com Google Sheets
- * Esta função pode ser chamada periodicamente via scheduled task
- */
-export async function syncAllLeadsToSheets(): Promise<{ synced: number; failed: number }> {
-  const db = await getDb();
-  if (!db) {
-    console.warn("[Sheets Sync] Database não disponível");
-    return { synced: 0, failed: 0 };
-  }
-
-  try {
-    // Buscar todos os leads
-    const allLeads = await db.select().from(leads);
-
-    let synced = 0;
-    let failed = 0;
-
-    // Enviar cada lead para Google Sheets
-    for (const lead of allLeads) {
-      try {
-        const success = await sendLeadToSheets(lead);
-        if (success) {
-          synced++;
-        } else {
-          failed++;
-        }
-      } catch (error) {
-        console.error("[Sheets Sync] Erro ao sincronizar lead:", error);
-        failed++;
-      }
-      // Pequeno delay para evitar rate limiting
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-
-    console.log(
-      `[Sheets Sync] Sincronização completa: ${synced} sincronizados, ${failed} falhados`
-    );
-    return { synced, failed };
-  } catch (error) {
-    console.error("[Sheets Sync] Erro ao sincronizar leads:", error);
-    return { synced: 0, failed: 0 };
-  }
-}
-
-/**
- * Obtém estatísticas dos leads
- */
-export async function getLeadsStats() {
-  const db = await getDb();
-  if (!db) {
-    console.warn("[Sheets Sync] Database não disponível");
-    return null;
-  }
-
-  try {
-    const allLeads = await db.select().from(leads);
-    const completedLeads = allLeads.filter((l) => l.status === "completo");
-
-    const stats = {
-      total: allLeads.length,
-      completos: completedLeads.length,
-      incompletos: allLeads.filter((l) => l.status === "incompleto").length,
-      frios: completedLeads.filter((l) => l.temperatura === "frio").length,
-      mornos: completedLeads.filter((l) => l.temperatura === "morno").length,
-      quentes: completedLeads.filter((l) => l.temperatura === "quente").length,
-      prioridade: completedLeads.filter((l) => l.prioridade === "Sim").length,
-    };
-
-    return stats;
-  } catch (error) {
-    console.error("[Sheets Sync] Erro ao obter estatísticas:", error);
-    return null;
   }
 }

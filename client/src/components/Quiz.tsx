@@ -19,9 +19,11 @@ export interface QuizProps {
   onSubmit?: (quizAnswers: Record<string, string>, temperature: string, score: number) => Promise<void> | void;
   /** Bloqueia o botão final enquanto a mutation de conclusão está em andamento */
   isSubmitting?: boolean;
+  /** Mensagem de erro do envio final; quando preenchida, a última pergunta volta à tela para tentar de novo */
+  submitError?: string | null;
 }
 
-export default function Quiz({ onSubmit, isSubmitting = false }: QuizProps = {}) {
+export default function Quiz({ onSubmit, isSubmitting = false, submitError = null }: QuizProps = {}) {
 
   const { quizAnswers, addAnswer } = useLeadContext();
   const [currentStep, setCurrentStep] = useState(1); // 1-6 = questions
@@ -35,6 +37,15 @@ export default function Quiz({ onSubmit, isSubmitting = false }: QuizProps = {})
   const questionIndex = currentStep - 1;
   const currentQuestion = QUIZ_QUESTIONS[questionIndex] || null;
   const progress = (currentStep / totalSteps) * 100;
+
+  // Se o envio final falhar, traz a última pergunta de volta (com a resposta mantida)
+  useEffect(() => {
+    if (submitError) {
+      setAnimDir("in");
+      setAnimating(false);
+      setSelectedOption(null);
+    }
+  }, [submitError]);
 
   // Reset selected option when step changes
   useEffect(() => {
@@ -198,6 +209,15 @@ export default function Quiz({ onSubmit, isSubmitting = false }: QuizProps = {})
               boxShadow: "0 20px 60px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05)",
             }}
           >
+            {submitError && !animating ? (
+              <div
+                role="alert"
+                className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                style={{ fontFamily: "DM Sans, sans-serif" }}
+              >
+                {submitError} Suas respostas foram mantidas — é só enviar de novo.
+              </div>
+            ) : null}
             {currentQuestion ? (
               <QuestionContent
                 question={currentQuestion}

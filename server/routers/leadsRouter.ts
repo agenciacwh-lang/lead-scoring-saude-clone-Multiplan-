@@ -1,25 +1,36 @@
 /**
  * Router tRPC para gerenciar leads
  *
+ * Caminho do lead: Site → Google Planilha → BotConversa (sem banco de dados).
+ * O site só grava na planilha; o robô da planilha (Apps Script) é quem envia
+ * para o BotConversa, uma vez por passo.
+ *
  * Arquitetura de dois tempos (Carrinho Abandonado):
- *   Passo 1 — leads.submitInitial   → Salva lead no banco, gera leadCode, dispara BotConversa+Sheets (Incompleto)
- *   Passo 2 — leads.submitCompleted → Recebe leadCode do frontend, calcula scoring, atualiza banco, dispara BotConversa+Sheets (Concluído)
+ *   Passo 1 — leads.submitInitial   → Gera leadCode e cria a linha na planilha (Lead Incompleto)
+ *   Passo 2 — leads.submitCompleted → Calcula o scoring e atualiza a mesma linha (Lead Concluiu)
  *
  * Regras:
  *   - O frontend DEVE armazenar o leadCode retornado no Passo 1 e enviá-lo no Passo 2
- *   - Guard de idempotência no Passo 2: se o lead já está "completo", aborta silenciosamente
  *   - Scoring calculado exclusivamente no backend (não confiar no frontend)
- *   - Sem timers no frontend — controle de tempo feito pelo BotConversa
+ *   - O Passo 2 só responde sucesso depois que a planilha confirmou a gravação;
+ *     se falhar, o frontend mostra o erro e deixa tentar de novo
  */
 
+import { randomInt } from "crypto";
+import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
-import { sendLeadToBotConversa } from "../services/botconversaService";
 import { sendLeadToFacebookCapi } from "../services/facebookCapiService";
-import { eq } from "drizzle-orm";
-import { saveLead, getDb, getNextLeadCode } from "../db";
-import { leads } from "../../drizzle/schema";
-import { sendLeadToSheets, getLeadsStats } from "../services/sheetsSync";
+import { sendLeadToSheets } from "../services/sheetsSync";
+
+/** ID LEAD único sem depender de banco: data/hora + 3 dígitos aleatórios (ex.: 2612111530-427). */
+function gerarLeadCode(): string {
+  const agora = new Date(Date.now() - 3 * 60 * 60 * 1000); // horário de Brasília
+  const p = (n: number) => String(n).padStart(2, "0");
+  const data = `${String(agora.getUTCFullYear()).slice(2)}${p(agora.getUTCMonth() + 1)}${p(agora.getUTCDate())}`;
+  const hora = `${p(agora.getUTCHours())}${p(agora.getUTCMinutes())}`;
+  return `${data}${hora}-${String(randomInt(0, 1000)).padStart(3, "0")}`;
+}
 
 // ─── Lógica de Lead Scoring (espelho do frontend) ────────────────────────────
 const SCORE_MAP: Record<string, number> = {
@@ -46,7 +57,7 @@ const SCORE_MAP: Record<string, number> = {
   nao_cnpj: 0,
 };
 
-function calcularScoreBackend(answers: Record<string, string>): {
+export function calcularScoreBackend(answers: Record<string, string>): {
   total: number;
   temperatura: "frio" | "morno" | "quente";
   prioridade: "Sim" | "Não";
@@ -81,13 +92,13 @@ function calcularScoreBackend(answers: Record<string, string>): {
   return { total, temperatura, prioridade: isPriority ? "Sim" : "Não" };
 }
 
-// ─── Router ───────────────────────────────────────────────────────────────────
+// ─── Router ──────────────────────────────────────────────────────────────────
 export const leadsRouter = router({
 
   /**
    * PASSO 1 — Captura Imediata
    * Disparado quando o usuário clica em "Responder perguntas".
-   * Salva o lead no banco com status "incompleto", gera leadCode e notifica as integrações.
+   * Gera o leadCode e cria a linha na planilha com status "Lead Incompleto".
    * Retorna o leadCode para o frontend armazenar e usar no Passo 2.
    */
   submitInitial: publicProcedure
@@ -100,110 +111,42 @@ export const leadsRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      console.log("[Leads] PASSO 1 — Captura imediata:", input.nome, input.telefone);
-
       const telefoneLimpo = input.telefone.replace(/\D/g, "");
+      const leadCode = gerarLeadCode();
+      console.log("[Leads] PASSO 1 — Captura imediata:", input.nome, telefoneLimpo, "| ID LEAD:", leadCode);
 
-      // Gerar ID LEAD sequencial (0001, 0002, 0003...)
-      const leadCode = await getNextLeadCode();
-      console.log("[Leads] PASSO 1 — ID LEAD gerado:", leadCode);
-
-      let leadId: number | null = null;
-
-      // Salvar no banco com status "incompleto"
-      try {
-        const db = await getDb();
-        if (db) {
-          const result = await db.insert(leads).values({
-            nome: input.nome,
-            telefone: telefoneLimpo,
-            email: input.email,
-            cidade: input.cidade,
-            tempo_compra: "",
-            situacao_atual: "",
-            renda: "",
-            criterio_escolha: "",
-            cnpj_mei: "",
-            idades: "",
-            pontuacao: 0,
-            temperatura: "frio",
-            prioridade: "Não",
-            status: "incompleto",
-          }).returning();
-          if (result && result.length > 0) {
-            leadId = result[0].id;
-            console.log("[Leads] PASSO 1 — Lead salvo no banco. ID:", leadId, "| ID LEAD:", leadCode);
-          }
-        }
-      } catch (dbError) {
-        console.error("[Leads] PASSO 1 — Erro ao salvar no banco:", dbError);
-      }
-
-      // Disparo imediato: BotConversa com status "Lead Incompleto"
-      let botconversaSent = false;
-      try {
-        botconversaSent = await sendLeadToBotConversa({
-          lead_id: leadCode,
-          nome: input.nome,
-          telefone: telefoneLimpo,
-          email: input.email,
-          cidade: input.cidade,
-          status: "Lead Incompleto",
-          pontuacao: 0,
-          temperatura: "Frio",
-          tempo_compra: "",
-          situacao_atual: "",
-          renda: "",
-          criterio_escolha: "",
-          cnpj_mei: "",
-          idades: "",
-        });
-        console.log("[Leads] PASSO 1 — BotConversa:", botconversaSent ? "✅ Enviado" : "❌ Falhou");
-      } catch (botError) {
-        console.error("[Leads] PASSO 1 — Erro BotConversa:", botError);
-      }
-
-      // Disparo imediato: Google Sheets com acao "inserir" (cria linha nova)
-      let sheetsSent = false;
-      try {
-        sheetsSent = await sendLeadToSheets({
-          leadCode,
-          nome: input.nome,
-          telefone: telefoneLimpo,
-          email: input.email,
-          cidade: input.cidade,
-          tempo_compra: "",
-          situacao_atual: "",
-          renda: "",
-          criterio_escolha: "",
-          cnpj_mei: "",
-          idades: "",
-          pontuacao: 0,
-          temperatura: "frio",
-          prioridade: "Não",
-          status: "incompleto",
-          createdAt: new Date(),
-        }, "inserir");
-        console.log("[Leads] PASSO 1 — Google Sheets:", sheetsSent ? "✅ Enviado" : "❌ Falhou");
-      } catch (sheetsError) {
-        console.error("[Leads] PASSO 1 — Erro Google Sheets:", sheetsError);
-      }
+      const sheetsSent = await sendLeadToSheets({
+        leadCode,
+        nome: input.nome,
+        telefone: telefoneLimpo,
+        email: input.email,
+        cidade: input.cidade,
+        tempo_compra: "",
+        situacao_atual: "",
+        renda: "",
+        criterio_escolha: "",
+        cnpj_mei: "",
+        idades: "",
+        pontuacao: 0,
+        temperatura: "frio",
+        prioridade: "Não",
+        status: "incompleto",
+        createdAt: new Date(),
+      }, "inserir");
+      console.log("[Leads] PASSO 1 — Google Sheets:", sheetsSent ? "✅ Enviado" : "❌ Falhou");
 
       return {
         success: true,
-        leadId,
         leadCode,   // ← Frontend DEVE armazenar e enviar no Passo 2
-        botconversaSent,
         sheetsSent,
-        message: "Lead inicial capturado e integrações notificadas",
       };
     }),
 
   /**
-   * PASSO 2 — Atualização de Conclusão
-   * Disparado quando o usuário conclui todas as perguntas do quiz.
-   * Recebe o leadCode do Passo 1 para localizar o registro no banco.
-   * Calcula scoring no backend, atualiza o banco e dispara webhooks finais.
+   * PASSO 2 — Conclusão do quiz
+   * Calcula o scoring no backend e atualiza a linha do Passo 1 na planilha.
+   * Só responde sucesso depois que a planilha confirmou; se falhar, lança erro
+   * para o frontend mostrar "Tentar enviar de novo" sem perder as respostas.
    */
   submitCompleted: publicProcedure
     .input(
@@ -222,7 +165,10 @@ export const leadsRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      console.log("[Leads] PASSO 2 — Conclusão do quiz:", input.nome, "| ID LEAD:", input.leadCode);
+      // Se o Passo 1 falhou no navegador, o leadCode chega "0000": gera um novo
+      // para não misturar leads diferentes na mesma linha.
+      const leadCode = input.leadCode && input.leadCode !== "0000" ? input.leadCode : gerarLeadCode();
+      console.log("[Leads] PASSO 2 — Conclusão do quiz:", input.nome, "| ID LEAD:", leadCode);
 
       const telefoneLimpo = input.telefone.replace(/\D/g, "");
 
@@ -238,203 +184,44 @@ export const leadsRouter = router({
       const { total: pontuacao, temperatura, prioridade } = calcularScoreBackend(answers);
       console.log("[Leads] PASSO 2 — Scoring calculado:", { pontuacao, temperatura, prioridade });
 
-      let leadFromDb: any = null;
+      const sheetsSent = await sendLeadToSheets({
+        leadCode,
+        nome: input.nome,
+        telefone: telefoneLimpo,
+        email: input.email,
+        cidade: input.cidade,
+        ...answers,
+        pontuacao,
+        temperatura,
+        prioridade,
+        status: "completo",
+        createdAt: new Date(),
+      }, "atualizar");
+      console.log("[Leads] PASSO 2 — Google Sheets:", sheetsSent ? "✅ Enviado" : "❌ Falhou");
 
-      try {
-        const db = await getDb();
-        if (db) {
-          // REMOVIDA TRAVA DE SEGURANÇA (Falso Positivo)
-          // Agora o Passo 2 SEMPRE processa e dispara webhooks, garantindo a entrega.
-
-          // Atualizar registro existente (pelo telefone)
-          const updated = await db
-            .update(leads)
-            .set({
-              tempo_compra: input.tempo_compra,
-              situacao_atual: input.situacao_atual,
-              renda: input.renda,
-              criterio_escolha: input.criterio_escolha,
-              cnpj_mei: input.cnpj_mei,
-              idades: input.idades,
-              pontuacao,
-              temperatura,
-              prioridade,
-              status: "completo",
-            })
-            .where(eq(leads.telefone, telefoneLimpo))
-            .returning();
-
-          if (updated && updated.length > 0) {
-            leadFromDb = updated[0];
-            console.log("[Leads] PASSO 2 — Lead atualizado no banco. ID:", leadFromDb.id);
-          } else {
-            // Fallback: inserir novo se não encontrou pelo telefone
-            console.warn("[Leads] PASSO 2 — Lead não encontrado pelo telefone, inserindo novo registro");
-            const inserted = await db.insert(leads).values({
-              nome: input.nome,
-              telefone: telefoneLimpo,
-              email: input.email,
-              cidade: input.cidade,
-              tempo_compra: input.tempo_compra,
-              situacao_atual: input.situacao_atual,
-              renda: input.renda,
-              criterio_escolha: input.criterio_escolha,
-              cnpj_mei: input.cnpj_mei,
-              idades: input.idades,
-              pontuacao,
-              temperatura,
-              prioridade,
-              status: "completo",
-            }).returning();
-            if (inserted && inserted.length > 0) {
-              leadFromDb = inserted[0];
-            }
-          }
-        }
-      } catch (dbError) {
-        console.error("[Leads] PASSO 2 — Erro ao atualizar banco:", dbError);
+      if (!sheetsSent) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Não foi possível registrar suas respostas. Tente novamente.",
+        });
       }
 
-      const temperaturaDisplay =
-        temperatura === "quente" ? "Quente" :
-        temperatura === "morno" ? "Morno" : "Frio";
-
-      // O lead já está salvo no banco: a resposta volta agora e o visitante segue
-      // para a página de obrigado. Os webhooks finais rodam em segundo plano,
-      // sem prender o visitante esperando BotConversa, Sheets e CAPI.
-      void dispararWebhooksFinais().catch((err) =>
-        console.error("[Leads] PASSO 2 — Erro nos webhooks em segundo plano:", err)
-      );
+      // Facebook CAPI em segundo plano: não prende o visitante
+      void sendLeadToFacebookCapi({
+        leadId: leadCode,
+        email: input.email,
+        telefone: telefoneLimpo,
+        pageUrl: undefined,
+      })
+        .then((ok) => console.log("[Leads] PASSO 2 — Facebook CAPI:", ok ? "✅ Enviado" : "❌ Falhou"))
+        .catch((fbError) => console.error("[Leads] PASSO 2 — Erro Facebook CAPI:", fbError));
 
       return {
         success: true,
-        leadId: leadFromDb?.id ?? null,
-        leadCode: input.leadCode,
+        leadCode,
         pontuacao,
         temperatura,
         message: "Lead concluído com sucesso",
       };
-
-      async function dispararWebhooksFinais() {
-      // Delay de 3 segundos para evitar race condition com o Passo 1
-      // (garante que o webhook de inserção chegue ANTES do de atualização)
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      console.log("[Leads] PASSO 2 — Delay de 3s concluído. Disparando webhooks finais...");
-
-      // Disparo final: BotConversa com status "Lead Concluiu" + scoring
-      let botconversaSent = false;
-      try {
-        botconversaSent = await sendLeadToBotConversa({
-          lead_id: input.leadCode,
-          nome: input.nome,
-          email: input.email,
-          telefone: telefoneLimpo,
-          cidade: input.cidade,
-          pontuacao,
-          temperatura: temperaturaDisplay as "Frio" | "Morno" | "Quente",
-          tempo_compra: input.tempo_compra,
-          situacao_atual: input.situacao_atual,
-          renda: input.renda,
-          criterio_escolha: input.criterio_escolha,
-          cnpj_mei: input.cnpj_mei,
-          idades: input.idades,
-          status: "Lead Concluiu",
-        });
-        console.log("[Leads] PASSO 2 — BotConversa:", botconversaSent ? "✅ Enviado" : "❌ Falhou");
-      } catch (botError) {
-        console.error("[Leads] PASSO 2 — Erro BotConversa:", botError);
-      }
-
-      // Disparo final: Google Sheets com acao "atualizar" (atualiza linha existente pelo ID LEAD)
-      let sheetsSent = false;
-      try {
-        sheetsSent = await sendLeadToSheets({
-          leadCode: input.leadCode,
-          nome: input.nome,
-          telefone: telefoneLimpo,
-          email: input.email,
-          cidade: input.cidade,
-          tempo_compra: input.tempo_compra,
-          situacao_atual: input.situacao_atual,
-          renda: input.renda,
-          criterio_escolha: input.criterio_escolha,
-          cnpj_mei: input.cnpj_mei,
-          idades: input.idades,
-          pontuacao,
-          temperatura,
-          prioridade,
-          status: "completo",
-          createdAt: leadFromDb?.createdAt ?? new Date(),
-        }, "atualizar");
-        console.log("[Leads] PASSO 2 — Google Sheets:", sheetsSent ? "✅ Enviado" : "❌ Falhou");
-      } catch (sheetsError) {
-        console.error("[Leads] PASSO 2 — Erro Google Sheets:", sheetsError);
-      }
-
-      // Facebook CAPI
-      let facebookCapiSent = false;
-      try {
-        if (leadFromDb?.id) {
-          facebookCapiSent = await sendLeadToFacebookCapi({
-            leadId: leadFromDb.id,
-            email: input.email,
-            telefone: telefoneLimpo,
-            pageUrl: undefined,
-          });
-          console.log("[Leads] PASSO 2 — Facebook CAPI:", facebookCapiSent ? "✅ Enviado" : "❌ Falhou");
-        }
-      } catch (fbError) {
-        console.error("[Leads] PASSO 2 — Erro Facebook CAPI:", fbError);
-      }
-      }
     }),
-
-  /**
-   * LEGADO — Submeter um lead completo (mantido para compatibilidade)
-   * @deprecated Use submitInitial + submitCompleted no lugar
-   */
-  submit: publicProcedure
-    .input(
-      z.object({
-        nome: z.string(),
-        telefone: z.string(),
-        email: z.string(),
-        cidade: z.string(),
-        tempo_compra: z.string(),
-        situacao_atual: z.string(),
-        renda: z.string(),
-        criterio_escolha: z.string(),
-        cnpj_mei: z.string(),
-        idades: z.string(),
-        pontuacao: z.number(),
-        temperatura: z.enum(["frio", "morno", "quente"]),
-        prioridade: z.string(),
-      })
-    )
-    .mutation(async ({ input }) => {
-      // Rota legada — apenas retorna sucesso sem disparar nada para evitar duplicidade
-      console.log("[Leads] submit (legado) — chamada ignorada para evitar duplicidade. Use submitInitial + submitCompleted.");
-      return { success: true, message: "Rota legada — sem ação" };
-    }),
-
-  /**
-   * Obter todos os leads
-   */
-  getAll: publicProcedure.query(async () => {
-    const db = await getDb();
-    if (!db) return [];
-    try {
-      return await db.select().from(leads);
-    } catch (error) {
-      console.error("Erro ao buscar leads:", error);
-      return [];
-    }
-  }),
-
-  /**
-   * Obter estatísticas dos leads
-   */
-  getStats: publicProcedure.query(async () => {
-    return await getLeadsStats();
-  }),
 });

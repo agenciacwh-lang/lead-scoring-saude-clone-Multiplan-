@@ -1,47 +1,65 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { ENV } from "../_core/env";
 import { sendLeadToSheets } from "./sheetsSync";
 
-describe("sheetsSync", () => {
-  it("deve enviar um lead para Google Sheets com sucesso", async () => {
-    // Mock de um lead
-    const mockLead = {
-      id: 1,
-      nome: "João Silva",
-      telefone: "(11) 99999-9999",
-      email: "joao@email.com",
-      cidade: "São Paulo",
-      tempo_compra: "Nos próximos meses",
-      situacao_atual: "Tenho e quero trocar",
-      renda: "R$ 3.000 a R$ 6.000",
-      criterio_escolha: "Custo-benefício",
-      cnpj_mei: "Não, sou pessoa física",
-      idades: "35, 32, 8",
-      pontuacao: 7,
-      temperatura: "morno",
-      prioridade: "Sim",
-      createdAt: new Date(),
-    };
+// Nunca falar com a planilha de verdade nos testes: o fetch é simulado.
+const lead = {
+  leadCode: "2612111530-001",
+  nome: "João Silva",
+  telefone: "11999999999",
+  email: "joao@email.com",
+  cidade: "São Paulo",
+  tempo_compra: "quanto_antes",
+  situacao_atual: "quero_trocar",
+  renda: "3000_6000",
+  criterio_escolha: "custo_beneficio",
+  cnpj_mei: "nao_cnpj",
+  idades: "35, 32",
+  pontuacao: 9,
+  temperatura: "quente",
+  prioridade: "Sim",
+  status: "completo",
+  createdAt: new Date(),
+};
 
-    // Testar o envio (com timeout de 15 segundos)
-    const result = await sendLeadToSheets(mockLead);
+function respostaDoRobo(body: string, ok = true) {
+  return vi.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, text: async () => body });
+}
 
-    // O resultado deve ser um booleano (true se enviado com sucesso)
-    expect(typeof result).toBe("boolean");
-    expect(result).toBe(true);
-  }, 15000); // 15 segundos de timeout
+describe("sendLeadToSheets", () => {
+  const urlOriginal = ENV.googleSheetsWebhookUrl;
+  beforeEach(() => {
+    (ENV as { googleSheetsWebhookUrl: string }).googleSheetsWebhookUrl = "https://exemplo.test/robo";
+  });
+  afterEach(() => {
+    (ENV as { googleSheetsWebhookUrl: string }).googleSheetsWebhookUrl = urlOriginal;
+    vi.unstubAllGlobals();
+  });
 
-  it("deve retornar false se GOOGLE_SHEETS_WEBHOOK_URL nao estiver configurada", async () => {
-    // Se a URL não estiver configurada, a função deve retornar false
-    // Este teste verifica que a função lida corretamente com URLs vazias
-    const webhookUrl = process.env.GOOGLE_SHEETS_WEBHOOK_URL;
+  it("confirma quando o robô responde success:true", async () => {
+    const fetchMock = respostaDoRobo('{"success":true,"action":"update","row":130}');
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendLeadToSheets(lead, "atualizar")).toBe(true);
 
-    if (!webhookUrl) {
-      // Se não houver URL, o teste passa (comportamento esperado)
-      expect(webhookUrl).toBeUndefined();
-    } else {
-      // Se houver URL, o teste verifica que ela é uma string válida
-      expect(typeof webhookUrl).toBe("string");
-      expect(webhookUrl.length).toBeGreaterThan(0);
-    }
+    const enviado = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(enviado["ID LEAD"]).toBe("2612111530-001");
+    expect(enviado.acao).toBe("atualizar");
+    expect(enviado.Temperatura).toBe("QUENTE");
+    expect(JSON.parse(enviado.Respostas)["Quando pretende comprar?"]).toBe("O quanto antes");
+  });
+
+  it("falha quando o robô responde 200 mas com success:false", async () => {
+    vi.stubGlobal("fetch", respostaDoRobo('{"success":false,"error":"planilha travada"}'));
+    expect(await sendLeadToSheets(lead, "inserir")).toBe(false);
+  });
+
+  it("falha quando o robô devolve uma página em vez de JSON", async () => {
+    vi.stubGlobal("fetch", respostaDoRobo("<html>Erro</html>"));
+    expect(await sendLeadToSheets(lead, "inserir")).toBe(false);
+  });
+
+  it("falha quando a URL da planilha não está configurada", async () => {
+    (ENV as { googleSheetsWebhookUrl: string }).googleSheetsWebhookUrl = "";
+    expect(await sendLeadToSheets(lead, "inserir")).toBe(false);
   });
 });

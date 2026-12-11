@@ -55,6 +55,11 @@ export default function Home() {
     onError: (error) => console.error("[Home] PASSO 2 — Erro ao concluir lead:", error),
   });
 
+  // Mensagem mostrada no quiz se o envio final falhar (o quiz deixa tentar de novo)
+  const submitError = submitCompleted.isError
+    ? "Não conseguimos registrar suas respostas agora."
+    : null;
+
   // Flag de bloqueio: impede duplo clique no botão final do quiz
   const isSubmitting = submitCompleted.isPending;
 
@@ -202,7 +207,7 @@ export default function Home() {
                 {!shouldShowQuiz ? (
                   <LeadForm onSubmit={handleFormSubmit} />
                 ) : (
-                  <Quiz onSubmit={handleQuizSubmit} isSubmitting={isSubmitting} />
+                  <Quiz onSubmit={handleQuizSubmit} isSubmitting={isSubmitting} submitError={submitError} />
                 )}
               </FormCard>
             </div>
@@ -223,7 +228,7 @@ export default function Home() {
               {!shouldShowQuiz ? (
                 <LeadForm onSubmit={handleFormSubmit} />
               ) : (
-                <Quiz onSubmit={handleQuizSubmit} isSubmitting={isSubmitting} />
+                <Quiz onSubmit={handleQuizSubmit} isSubmitting={isSubmitting} submitError={submitError} />
               )}
             </FormCard>
           </div>

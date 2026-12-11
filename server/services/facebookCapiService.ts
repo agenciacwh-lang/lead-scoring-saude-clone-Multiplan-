@@ -5,7 +5,7 @@ import { ENV } from "../_core/env";
  * Interface para o payload do evento CAPI do Facebook
  */
 export interface FacebookCapiEventPayload {
-  leadId: number;
+  leadId: number | string;
   email: string;
   telefone: string;
   pageUrl?: string;
