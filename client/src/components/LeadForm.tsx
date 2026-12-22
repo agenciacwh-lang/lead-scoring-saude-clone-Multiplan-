@@ -1,11 +1,11 @@
 /**
  * LeadForm – Formulário de Captura Premium
- * Design: Hapvida – Elegante, sofisticado, sem scrollbar
+ * Primeiro passo do cartão da Home, antes das perguntas
  * Campos: Nome, Telefone, E-mail, Cidade
  */
 
-import { useState, useEffect } from "react";
-import { Heart, Mail, Phone, MapPin, User, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { btnPrimary, inputClass } from "@/components/quizStyles";
 import { useLeadContext } from "@/contexts/LeadContext";
 import { LeadData } from "@/lib/types";
 
@@ -103,8 +103,40 @@ export default function LeadForm({ onSubmit }: LeadFormProps) {
     setSubmitting(false);
   };
 
+  const field = (
+    name: "nome" | "telefone" | "email" | "cidade",
+    label: string,
+    placeholder: string,
+    type: string,
+    autoComplete: string,
+    onChange = handleInputChange
+  ) => (
+    <div>
+      <label htmlFor={`lead-${name}`} className="mb-1.5 block text-sm font-medium text-gray-900">
+        {label}
+      </label>
+      <input
+        id={`lead-${name}`}
+        type={type}
+        name={name}
+        autoComplete={autoComplete}
+        value={formData[name]}
+        onChange={onChange}
+        placeholder={placeholder}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={errors[name] ? `erro-${name}` : undefined}
+        className={inputClass}
+      />
+      {errors[name] && (
+        <p id={`erro-${name}`} className="mt-1 text-sm text-red-600">
+          {errors[name]}
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <form onSubmit={handleSubmit} className="w-full space-y-6">
+    <form onSubmit={handleSubmit} noValidate>
       {/* Campo-armadilha: invisível para pessoas; robôs costumam preencher */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
         <label>
@@ -112,99 +144,21 @@ export default function LeadForm({ onSubmit }: LeadFormProps) {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={formData.website} onChange={handleInputChange} />
         </label>
       </div>
-      {/* Nome */}
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-gray-900 flex items-center gap-2">
-          <User className="w-4 h-4 text-orange-500" />
-          Seu nome completo
-        </label>
-        <input
-          type="text"
-          name="nome"
-          value={formData.nome}
-          onChange={handleInputChange}
-          placeholder="Ex: João Silva"
-          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition-all bg-white text-gray-900 placeholder-gray-500"
-        />
-        {errors.nome && <p className="text-sm text-red-500">{errors.nome}</p>}
+
+      <h2 className="text-xl sm:text-2xl font-bold leading-snug text-gray-900">Para começar, como falamos com você?</h2>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {field("nome", "Seu nome completo", "Ex: João Silva", "text", "name")}
+        {field("telefone", "Telefone com WhatsApp", "(79) 99999-9999", "tel", "tel-national", handlePhoneChange)}
+        {field("email", "E-mail", "seu@email.com", "email", "email")}
+        {field("cidade", "Cidade", "Ex: Aracaju", "text", "address-level2")}
       </div>
 
-      {/* Telefone */}
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-gray-900 flex items-center gap-2">
-          <Phone className="w-4 h-4 text-orange-500" />
-          Telefone com WhatsApp
-        </label>
-        <input
-          type="tel"
-          name="telefone"
-          value={formData.telefone}
-          onChange={handlePhoneChange}
-          placeholder="(11) 99999-9999"
-          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition-all bg-white text-gray-900 placeholder-gray-500"
-        />
-        {errors.telefone && <p className="text-sm text-red-500">{errors.telefone}</p>}
-      </div>
-
-      {/* Email */}
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-gray-900 flex items-center gap-2">
-          <Mail className="w-4 h-4 text-orange-500" />
-          E-mail
-        </label>
-        <input
-          type="email"
-          name="email"
-          value={formData.email}
-          onChange={handleInputChange}
-          placeholder="seu@email.com"
-          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition-all bg-white text-gray-900 placeholder-gray-500"
-        />
-        {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
-      </div>
-
-      {/* Cidade */}
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-gray-900 flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-orange-500" />
-          Cidade
-        </label>
-        <input
-          type="text"
-          name="cidade"
-          value={formData.cidade}
-          onChange={handleInputChange}
-          placeholder="Ex: São Paulo"
-          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition-all bg-white text-gray-900 placeholder-gray-500"
-        />
-        {errors.cidade && <p className="text-sm text-red-500">{errors.cidade}</p>}
-      </div>
-
-      {/* Submit Button */}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 disabled:from-gray-400 disabled:to-gray-500 text-white font-bold py-3 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 flex items-center justify-center gap-2 shadow-lg"
-      >
-        {submitting ? (
-          <>
-            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-            Processando...
-          </>
-        ) : (
-          <>
-            QUERO MINHA PROMOÇÃO EXCLUSIVA
-            <ArrowRight className="w-5 h-5" />
-          </>
-        )}
-      </button>
-
-      {/* Security Badge */}
-      <div className="flex items-center justify-center gap-2 pt-4 border-t border-gray-200">
-        <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-          <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 111.414 1.414L7.414 9l3.293 3.293a1 1 0 01-1.414 1.414l-4-4z" clipRule="evenodd" />
-        </svg>
-        <span className="text-xs text-gray-600">Seus dados são confidenciais e protegidos</span>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-gray-600">Seus dados são confidenciais e protegidos.</p>
+        <button type="submit" disabled={submitting} className={btnPrimary}>
+          Continuar
+        </button>
       </div>
     </form>
   );

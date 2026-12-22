@@ -15,10 +15,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Obrigado from "./pages/Obrigado";
-import DiscountPopup from "./components/DiscountPopup";
 
-import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
@@ -35,24 +32,11 @@ function Router() {
 }
 
 function App() {
-  const [location] = useLocation();
-
-  // O DiscountPopup gerencia seu próprio estado interno via sessionStorage
-  // e o delay de 2s. Só renderiza na página inicial.
-  const isHome = location === "/";
-
-  const handlePopupAccept = () => {
-    // Rola até o formulário na página inicial
-    const el = document.getElementById("formulario-lead") ?? document.getElementById("formulario-lead-mobile");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
-          {isHome && <DiscountPopup onAccept={handlePopupAccept} />}
           <Router />
         </TooltipProvider>
       </ThemeProvider>
